@@ -11,35 +11,75 @@ module.exports = async (req, res) => {
 
         if (!webhook) {
             return res.status(500).json({
-                error: "Webhook is not configured."
+                error: "WEBHOOK_URL is not configured."
             });
         }
 
-        const message = req.body?.message;
+        const url = new URL(webhook);
+
+        if (
+            !["discord.com", "discordapp.com"].includes(url.hostname) ||
+            !url.pathname.startsWith("/api/webhooks/")
+        ) {
+            return res.status(400).json({
+                error: "Invalid Discord webhook URL."
+            });
+        }
+
+        let body = req.body;
+
+        if (typeof body === "string") {
+            body = JSON.parse(body);
+        }
+
+        const message = body?.message;
 
         if (
             typeof message !== "string" ||
-            !message.trim() ||
-            message.length > 10000
+            !message.trim()
         ) {
             return res.status(400).json({
-                error: "Invalid message."
+                error: "Message cannot be empty."
             });
         }
 
-        const response = await fetch(webhook, {
+        if (message.trim().length > 2000) {
+            return res.status(400).json({
+                error: "Discord messages cannot exceed 2000 characters."
+            });
+        }
+
+        url.searchParams.set("wait", "true");
+
+        const discord = await fetch(url.toString(), {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                message: message.trim()
+                content: message.trim(),
+                allowed_mentions: {
+                    parse: []
+                }
             })
         });
 
-        if (!response.ok) {
+        const responseText = await discord.text();
+
+        let discordData = {};
+
+        try {
+            discordData = responseText
+                ? JSON.parse(responseText)
+                : {};
+        } catch {}
+
+        if (!discord.ok) {
+            console.error("Discord error:", discord.status, discordData);
+
             return res.status(502).json({
-                error: "Webhook failed to receive the message."
+                error: discordData.message ||
+                    `Discord returned error ${discord.status}.`
             });
         }
 
@@ -48,8 +88,10 @@ module.exports = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Server error:", error);
+
         return res.status(500).json({
-            error: "Failed to send message."
+            error: error.message || "Internal server error."
         });
     }
 };
