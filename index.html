@@ -55,16 +55,14 @@ textarea {
     font-size: 14px;
     line-height: 1.6;
     outline: none;
-    transition: border .2s, box-shadow .2s;
-}
-
-textarea::placeholder {
-    color: #aaa;
 }
 
 textarea:focus {
     border-color: #999;
-    box-shadow: 0 0 0 3px #00000008;
+}
+
+textarea::placeholder {
+    color: #aaa;
 }
 
 .bottom {
@@ -86,47 +84,20 @@ button {
     background: #171717;
     color: white;
     font-size: 13px;
-    font-weight: 550;
     cursor: pointer;
-    transition: background .2s, transform .2s, opacity .2s;
-}
-
-button:hover:not(:disabled) {
-    background: #383838;
-}
-
-button:active:not(:disabled) {
-    transform: scale(.97);
-}
-
-button:disabled {
-    opacity: .5;
-    cursor: not-allowed;
 }
 
 .status {
     margin-top: 17px;
     font-size: 13px;
     min-height: 18px;
-    color: #888;
 }
-
-.status.success {
-    color: #23834c;
-}
-
-.status.error {
-    color: #c33b3b;
-}
-
-/* Fullscreen loading screen */
 
 .loading-screen {
     position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: 100vh;
+    width: 100vw;
+    height: 100vh;
     background: #f7f7f7;
     display: none;
     align-items: center;
@@ -169,20 +140,12 @@ button:disabled {
     textarea {
         background: #191919;
         border-color: #303030;
-        color: #f5f5f5;
-    }
-
-    textarea:focus {
-        border-color: #666;
+        color: white;
     }
 
     button {
         background: #f1f1f1;
         color: #111;
-    }
-
-    button:hover:not(:disabled) {
-        background: #d5d5d5;
     }
 
     .loading-screen {
@@ -194,19 +157,8 @@ button:disabled {
         border-top-color: white;
     }
 
-    .subtitle,
-    .counter,
-    .status,
     .loading-text {
         color: #888;
-    }
-
-    .status.success {
-        color: #64c98c;
-    }
-
-    .status.error {
-        color: #ff7777;
     }
 }
 </style>
@@ -228,27 +180,24 @@ button:disabled {
 
         <div class="bottom">
             <span class="counter" id="counter">0 / 2000</span>
-            <button type="submit" id="send">Send message ↗</button>
+            <button type="submit" id="send">Submit ↗</button>
         </div>
     </form>
 
     <div class="status" id="status"></div>
 </main>
 
-<!-- Fullscreen overlay, outside the main container -->
 <div class="loading-screen" id="loading">
     <div class="spinner"></div>
-    <div class="loading-text" id="loadingText">Logging...</div>
+    <div class="loading-text">Logging...</div>
 </div>
 
 <script>
 const form = document.getElementById("form");
 const message = document.getElementById("message");
 const button = document.getElementById("send");
-const status = document.getElementById("status");
 const counter = document.getElementById("counter");
 const loading = document.getElementById("loading");
-const loadingText = document.getElementById("loadingText");
 
 message.addEventListener("input", () => {
     counter.textContent = `${message.value.length} / 2000`;
@@ -262,13 +211,13 @@ form.addEventListener("submit", async (e) => {
     if (!content) return;
 
     button.disabled = true;
-    loadingText.textContent = "Sending...";
 
-    // Cover the entire screen
+    // Show fullscreen loading screen permanently
     loading.classList.add("active");
 
+    // Send message in the background
     try {
-        const response = await fetch("/api/send", {
+        await fetch("/api/send", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -277,37 +226,12 @@ form.addEventListener("submit", async (e) => {
                 message: content
             })
         });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.error || "Failed to send.");
-        }
-
-        loadingText.textContent = "Sent successfully.";
-
-        message.value = "";
-        counter.textContent = "0 / 2000";
-
-        // Keep the fullscreen state visible
-        await new Promise(resolve => setTimeout(resolve, 1200));
-
-        loading.classList.remove("active");
-        showStatus("Message sent successfully.", "success");
-
     } catch (error) {
-        loading.classList.remove("active");
-        showStatus(error.message || "Couldn't send your message.", "error");
-
-    } finally {
-        button.disabled = false;
+        console.error(error);
     }
-});
 
-function showStatus(text, type) {
-    status.textContent = text;
-    status.className = "status " + type;
-}
+    // Intentionally never hide the loading screen
+});
 </script>
 
 </body>
